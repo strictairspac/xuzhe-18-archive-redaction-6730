@@ -1,5 +1,27 @@
+import type { Mention } from '../core/types'
+
 type Hit = {start: number; end: number; labels: string[]}
 export type Rule = {label: string; pattern: RegExp}
+
+// 预览按原文逐段拼接：命中码点换成等长实心条，称呼换成对应代称。
+// 与实心条重叠的称呼以遮盖为准，不出现在公开文本里。
+export function composePreview(text: string, spans: Hit[], mentions: Mention[]) {
+  const letters = [...text]
+  const events = [
+    ...spans.map(span => ({start: span.start, end: span.end, replacement: '■'.repeat(span.end - span.start)})),
+    ...mentions
+      .filter(mention => !spans.some(span => mention.start < span.end && span.start < mention.end))
+      .map(mention => ({start: mention.start, end: mention.end, replacement: `〔${mention.codename}〕`})),
+  ].sort((a, b) => a.start - b.start)
+  const parts: string[] = []
+  let cursor = 0
+  for (const event of events) {
+    parts.push(letters.slice(cursor, event.start).join(''), event.replacement)
+    cursor = event.end
+  }
+  parts.push(letters.slice(cursor).join(''))
+  return parts.join('')
+}
 
 export function maskText(text: string, rules: Rule[], keywords: string[]) {
   const letters = [...text]
